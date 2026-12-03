@@ -2,6 +2,8 @@
 
 ## 1 实验3
 
+### 1.1 环境准备
+
 > 环境：Ubuntu
 >
 > 下面主要是交叉编译器的配置
@@ -64,3 +66,49 @@ source ~/.bashrc
 # 验证输出版本则成功
 mips-sde-elf-gcc –v
 ```
+
+### 1.2 运行流程
+
+测试程序的编译、链接和二进制提取已由 `TEMU/mips_sc/Makefile` 完成。当前 TEMU 的测试直接加载 Makefile 生成的 `inst.bin` 和 `data.bin`。
+
+1. 编译默认测试程序 `mips_sc/src/logic.S`
+
+```bash
+# TEMU/mips_sc/
+# `USER_PROGRAM=` 后面指定的是测试.S程序名 (现有 logic.S/mem.S，可自行添加.S测试，流程规范见 1.3)
+make USER_PROGRAM=logic
+```
+
+2. 编译并启动 TEMU
+
+```bash
+# TEMU/
+make run
+```
+
+修改过 TEMU 的 C 源文件后，重新编译：
+
+```bash
+# TEMU/
+make clean-temu
+make run
+```
+
+### 1.3 添加测试
+
+编写汇编前先参考 [MIPS汇编.pdf](./MIPS汇编.pdf)，确认指令格式、寄存器写法和伪指令；具体指令行为参考 [MIPS指令系统规范.pdf](./MIPS指令系统规范.pdf)。
+
+1. 在 `TEMU/mips_sc/src/` 下新建 `.S` 测试文件，例如 `add_test.S`：
+
+```asm
+#include "trap.h"
+    .set noat
+    .globl main
+    .text
+main:
+    # 在这里编写待测试的指令
+
+    HIT_GOOD_TRAP
+```
+
+2. 进入 1.2 的步骤 2
