@@ -3,13 +3,13 @@
 
 #include "common.h"
 
-typedef struct watchpoint {
-	int NO;
-	struct watchpoint *next;
+typedef struct watchpoint Watchpoint;
 
-	/* TODO: Add more members if necessary */
+void watchpoint_init(void);
+bool watchpoint_add(const char *expression);
+bool watchpoint_remove(int id);
+void watchpoint_display(void);
 
-
-} WP;
+bool watchpoint_check(void);
 
 #endif

@@ -3,6 +3,8 @@
 
 #include "common.h"
 
-uint32_t expr(char *, bool *);
+void expression_init(void);
+
+uint32_t expression_eval(const char *expression, bool *success);
 
 #endif

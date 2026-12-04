@@ -1,11 +1,11 @@
 #include "temu.h"
+#include "expr.h"
+#include "watchpoint.h"
 
 #define ENTRY_START 0x80000000
 
 char *exec_file;
 
-void init_regex();
-void init_wp_pool();
 void init_ddr3();
 
 FILE *log_fp = NULL;
@@ -28,10 +28,10 @@ void init_monitor(int argc, char *argv[]) {
 	init_log();
 
 	/* Compile the regular expressions. */
-	init_regex();
+	expression_init();
 
 	/* Initialize the watchpoint pool. */
-	init_wp_pool();
+	watchpoint_init();
 
 	/* Display welcome message. */
 	welcome();
