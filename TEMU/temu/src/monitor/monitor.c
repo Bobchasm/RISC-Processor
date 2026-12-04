@@ -1,5 +1,6 @@
 #include "temu.h"
 #include "expr.h"
+#include "trace.h"
 #include "watchpoint.h"
 
 #define ENTRY_START 0x80000000
@@ -26,6 +27,7 @@ void init_monitor(int argc, char *argv[]) {
 	/* Open the log file. */
 	exec_file = argv[1];
 	init_log();
+	trace_init();
 
 	/* Compile the regular expressions. */
 	expression_init();

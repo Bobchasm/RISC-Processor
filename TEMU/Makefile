@@ -12,6 +12,7 @@ ifndef BUILD_DIR
 BUILD_DIR := build/
 endif
 DEBUG := false
+PYTHON ?= python3
 
 # Compilation flags
 CC := gcc
@@ -43,7 +44,7 @@ run: $(BUILD_DIR)$(TEMU_TARGET)
 	@./$(BUILD_DIR)$(TEMU_TARGET) $(USER_PROGRAM)
 
 gui: $(BUILD_DIR)$(TEMU_TARGET)
-	python3 gui/temu_gui.py $(USER_PROGRAM)
+	$(PYTHON) gui/temu_gui.py $(USER_PROGRAM)
 
 clean-temu:
 	rm -f -r $(BUILD_DIR)
@@ -52,5 +53,6 @@ clean:
 	rm -f -r $(BUILD_DIR)
 	rm -f -r ./mips_sc/build
 	rm -f log.txt
+	rm -f golden_trace.txt
 	rm -f *.bin
 

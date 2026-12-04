@@ -5,3 +5,4 @@ cmake-build-*/
 
 *.bin
 *log*
+*golden_trace.txt

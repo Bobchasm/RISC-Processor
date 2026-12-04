@@ -1,6 +1,7 @@
 #include "helper.h"
 #include "monitor.h"
 #include "reg.h"
+#include "trace.h"
 
 extern uint32_t instr;
 extern char assembly[80];
@@ -21,16 +22,22 @@ static void decode_imm_type(uint32_t instr) {
 }
 
 make_helper(lui) {
+	uint32_t value;
 
 	decode_imm_type(instr);
-	reg_w(op_dest->reg) = (op_src2->val << 16);
+	value = op_src2->val << 16;
+	reg_w(op_dest->reg) = value;
+	trace_reg_write(cpu.pc, op_dest->reg, value);
 	sprintf(assembly, "lui   %s,   0x%04x", REG_NAME(op_dest->reg), op_src2->imm);
 }
 
 make_helper(ori) {
+	uint32_t value;
 
 	decode_imm_type(instr);
-	reg_w(op_dest->reg) = op_src1->val | op_src2->val;
+	value = op_src1->val | op_src2->val;
+	reg_w(op_dest->reg) = value;
+	trace_reg_write(cpu.pc, op_dest->reg, value);
 	sprintf(assembly, "ori   %s,   %s,   0x%04x", REG_NAME(op_dest->reg), REG_NAME(op_src1->reg), op_src2->imm);
 }
 

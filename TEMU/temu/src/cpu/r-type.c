@@ -1,6 +1,7 @@
 #include "helper.h"
 #include "monitor.h"
 #include "reg.h"
+#include "trace.h"
 
 extern uint32_t instr;
 extern char assembly[80];
@@ -21,9 +22,12 @@ static void decode_r_type(uint32_t instr) {
 }
 
 make_helper(and) {
+	uint32_t value;
 
 	decode_r_type(instr);
-	reg_w(op_dest->reg) = (op_src1->val & op_src2->val);
+	value = op_src1->val & op_src2->val;
+	reg_w(op_dest->reg) = value;
+	trace_reg_write(cpu.pc, op_dest->reg, value);
 	sprintf(assembly, "and   %s,   %s,   %s", REG_NAME(op_dest->reg), REG_NAME(op_src1->reg), REG_NAME(op_src2->reg));
 }
 

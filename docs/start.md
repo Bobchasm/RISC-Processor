@@ -84,7 +84,10 @@ make USER_PROGRAM=logic
 ```bash
 # TEMU/
 make run
+# 之后可输入实验中实现的调试命令调试
 ```
+
+执行 `c` 或 `si` 后，寄存器写回记录会输出到 `TEMU/golden_trace.txt`。
 
 修改过 TEMU 的 C 源文件后，重新编译：
 
@@ -93,6 +96,31 @@ make run
 make clean-temu
 make run
 ```
+
+3. 尝试启动实现的 GUI (选)
+
+先确保已经按步骤 1 生成了 `inst.bin` 和 `data.bin`。GUI 使用 Tkinter，缺少时安装：
+
+```bash
+sudo apt install python3-tk
+```
+
+启动 GUI：
+
+```bash
+# TEMU/
+make gui
+```
+
+`make gui` 会自动编译 TEMU，并加载当前 `USER_PROGRAM` 对应的测试程序。GUI 支持单步、继续、查看寄存器、查看监视点、扫描内存、计算表达式以及设置和删除监视点。点击 `Exit` 退出 GUI。
+
+如果当前 Conda 环境提示缺少 Tkinter，可改用系统 Python：
+
+```bash
+make PYTHON=/usr/bin/python3 gui
+```
+
+执行测试程序后，Golden Trace 同样输出到 `TEMU/golden_trace.txt`。
 
 ### 1.3 添加测试
 
