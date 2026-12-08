@@ -41,3 +41,23 @@ make_helper(ori) {
 	sprintf(assembly, "ori   %s,   %s,   0x%04x", REG_NAME(op_dest->reg), REG_NAME(op_src1->reg), op_src2->imm);
 }
 
+make_helper(addiu) {
+	uint32_t value;
+
+	decode_imm_type(instr);
+	value = op_src1->val + (int32_t)(int16_t)op_src2->imm;
+	set_reg(op_dest->reg, value);
+	trace_reg_write(cpu.pc, op_dest->reg, value);
+	sprintf(assembly, "addiu %s,   %s,   0x%04x", REG_NAME(op_dest->reg), REG_NAME(op_src1->reg), op_src2->imm);
+}
+
+make_helper(andi) {
+	uint32_t value;
+
+	decode_imm_type(instr);
+	value = op_src1->val & op_src2->val;
+	set_reg(op_dest->reg, value);
+	trace_reg_write(cpu.pc, op_dest->reg, value);
+	sprintf(assembly, "andi  %s,   %s,   0x%04x", REG_NAME(op_dest->reg), REG_NAME(op_src1->reg), op_src2->imm);
+}
+

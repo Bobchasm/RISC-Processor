@@ -28,13 +28,20 @@ typedef struct {
 extern CPU_state cpu;
 
 static inline int check_reg_index(int index) {
-	assert(index >= 0 && index < 31);
+	assert(index >= 0 && index < 32);
 	return index;
 }
 
 #define reg_w(index) (cpu.gpr[check_reg_index(index)]._32)
 #define reg_h(index) (cpu.gpr[check_reg_index(index)]._16)
 #define reg_b(index) (cpu.gpr[check_reg_index(index)]._8)
+
+/* 写通用寄存器：0 号寄存器恒为 0，写入无效 */
+static inline void set_reg(int index, uint32_t value) {
+	if(index != R_ZERO) {
+		reg_w(index) = value;
+	}
+}
 
 extern const char* regfile[];
 

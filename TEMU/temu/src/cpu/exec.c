@@ -13,8 +13,8 @@ uint32_t instr;
 op_fun opcode_table [64] = {
 /* 0x00 */	_2byte_esc, inv, inv, inv,
 /* 0x04 */	inv, inv, inv, inv,
-/* 0x08 */	inv, inv, inv, inv,
-/* 0x0c */	inv, ori, inv, lui,
+/* 0x08 */	inv, addiu, inv, inv,
+/* 0x0c */	andi, ori, inv, lui,
 /* 0x10 */	inv, inv, temu_trap, inv,
 /* 0x14 */	inv, inv, inv, inv,
 /* 0x18 */	inv, inv, inv, inv,
