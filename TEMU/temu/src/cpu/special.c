@@ -1,6 +1,9 @@
 #include "helper.h"
 #include "monitor.h"
+#include "reg.h"
+#include "trace.h"
 
+extern uint32_t instr;
 extern char assembly[80];
 
 /* invalid opcode */
@@ -28,5 +31,20 @@ make_helper(temu_trap) {
 
 	temu_state = END;
 
+}
+/* JALR rd, rs：跳转到 rs，返回地址 PC+8 写入 rd（rd 省略时隐含为 $31） */
+make_helper(jalr) {
+	uint32_t rs, rd, target;
+
+	rs = (instr & RS_MASK) >> (RT_SIZE + IMM_SIZE);
+	rd = (instr & RD_MASK) >> (SHAMT_SIZE + FUNC_SIZE);
+	target = reg_w(rs);
+
+	Assert((target & 0x3) == 0, "jalr: 目标地址未按字对齐, target = 0x%08x", target);
+
+	set_reg(rd, cpu.pc + 8);
+	trace_reg_write(cpu.pc, rd, cpu.pc + 8);
+	cpu.pc = target - 4;
+	sprintf(assembly, "jalr  %s,   %s", REG_NAME(rd), REG_NAME(rs));
 }
 

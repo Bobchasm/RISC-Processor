@@ -2,5 +2,11 @@
 #define __RTYPE_H__
 
 make_helper(and);
+make_helper(or);
+make_helper(xor);
+make_helper(sll);
+make_helper(srlv);
+make_helper(addu);
+make_helper(add);
 
 #endif

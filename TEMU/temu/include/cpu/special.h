@@ -3,5 +3,6 @@
 
 make_helper(inv);
 make_helper(temu_trap);
+make_helper(jalr);
 
 #endif
