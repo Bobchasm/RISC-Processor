@@ -140,3 +140,39 @@ main:
 ```
 
 2. 进入 1.2 的步骤 2
+
+### 1.4 批量测试
+
+从 `TEMU/mips_sc` 目录执行：
+
+```bash
+make test-all
+```
+
+也可以从 `TEMU` 目录执行同一命令。
+
+该命令会重新编译 TEMU，依次运行 `src/` 下的全部 `.S` 文件，并汇总通过和失败数量。
+
+每个测试生成的文件统一放入 `TEMU/mips_sc/test_output/`：
+
+```text
+<name>_inst.bin
+<name>_data.bin
+<name>_inst.coe
+<name>_data.coe
+<name>_golden_trace.txt
+<name>_log.txt
+<name>_console.txt
+```
+
+单独运行并归档一个测试：
+
+```bash
+make test-one USER_PROGRAM=add
+```
+
+清空全部测试输出：
+
+```bash
+make clean-test
+```

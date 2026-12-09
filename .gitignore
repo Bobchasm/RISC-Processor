@@ -6,3 +6,4 @@ cmake-build-*/
 *.bin
 *log*
 *golden_trace.txt
+TEMU/mips_sc/test_output/

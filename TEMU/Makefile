@@ -1,6 +1,6 @@
 include mips_sc/src/Makefile.testcase
 
-.PHONY: run gui clean
+.PHONY: run gui test-all clean-test clean
 
 ifndef INCLUDE_DIR
 INCLUDE_DIR := ./temu/include
@@ -45,6 +45,12 @@ run: $(BUILD_DIR)$(TEMU_TARGET)
 
 gui: $(BUILD_DIR)$(TEMU_TARGET)
 	$(PYTHON) gui/temu_gui.py $(USER_PROGRAM)
+
+test-all:
+	$(MAKE) -C mips_sc test-all
+
+clean-test:
+	$(MAKE) -C mips_sc clean-test
 
 clean-temu:
 	rm -f -r $(BUILD_DIR)

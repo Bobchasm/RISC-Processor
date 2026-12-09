@@ -1,51 +1,71 @@
 #include <stdio.h>
-#include <stdlib.h>
-#include <string.h>
-#include <elf.h>
 
-int main(int argc, char* argv[])
-{
+int main(int argc, char *argv[]) {
+	const char *inst_bin_path;
+	const char *data_bin_path;
+	const char *inst_coe_path = "inst_rom.coe";
+	const char *data_coe_path = "data_ram.coe";
 	FILE *in;
 	FILE *out;
-
-	uint8_t *file_bin_name = malloc(80);
-	uint8_t *file_data_name = malloc(80);
-
-	int i,j,k,n;
 	unsigned char mem[32];
+	size_t n;
 
-	strcat(file_bin_name, argv[1]);  
-	strcat(file_data_name, argv[2]);
+	if(argc != 3 && argc != 5) {
+		fprintf(stderr,
+				"Usage: %s INST_BIN DATA_BIN [INST_COE DATA_COE]\n",
+				argv[0]);
+		return 1;
+	}
 
-    	in = fopen(file_bin_name, "rb");
-    	out = fopen("inst_rom.coe","w");
+	inst_bin_path = argv[1];
+	data_bin_path = argv[2];
+	if(argc == 5) {
+		inst_coe_path = argv[3];
+		data_coe_path = argv[4];
+	}
+
+	in = fopen(inst_bin_path, "rb");
+	out = fopen(inst_coe_path, "w");
+	if(in == NULL || out == NULL) {
+		perror("convert");
+		if(in != NULL) fclose(in);
+		if(out != NULL) fclose(out);
+		return 1;
+	}
 
 	fprintf(out, "memory_initialization_radix = 16;\n");
 	fprintf(out, "memory_initialization_vector =\n");
-	while(!feof(in)) {
-	    if(fread(mem,1,4,in) == 4) 
-	        fprintf(out, "%02x%02x%02x%02x\n", mem[0], mem[1], mem[2], mem[3]);
-        }
+	while((n = fread(mem, 1, 4, in)) == 4) {
+		fprintf(out, "%02x%02x%02x%02x\n",
+				mem[0], mem[1], mem[2], mem[3]);
+	}
 	fclose(in);
 	fclose(out);
 
-    in = fopen(file_data_name, "rb");
-    out = fopen("data_ram.coe","w");
+	in = fopen(data_bin_path, "rb");
+	out = fopen(data_coe_path, "w");
+	if(in == NULL || out == NULL) {
+		perror("convert");
+		if(in != NULL) fclose(in);
+		if(out != NULL) fclose(out);
+		return 1;
+	}
 
 	fprintf(out, "memory_initialization_radix = 16;\n");
 	fprintf(out, "memory_initialization_vector =\n");
-	while(!feof(in)) {
-	    n = fread(mem,1,4,in);
-            int index;
-	    if(n != 4) {
-		for(index = 0; index < n; index++)
-	        	fprintf(out, "%02x", mem[index]);
-		break;
-	     }
-	    fprintf(out, "%02x%02x%02x%02x\n", mem[0], mem[1], mem[2],mem[3]);
-        }
+	while((n = fread(mem, 1, 4, in)) != 0) {
+		size_t i;
+		if(n != 4) {
+			for(i = 0; i < n; i++) {
+				fprintf(out, "%02x", mem[i]);
+			}
+			break;
+		}
+		fprintf(out, "%02x%02x%02x%02x\n",
+				mem[0], mem[1], mem[2], mem[3]);
+	}
 	fclose(in);
 	fclose(out);
 
-    return 0;
+	return 0;
 }
