@@ -53,17 +53,17 @@ int main(int argc, char *argv[]) {
 
 	fprintf(out, "memory_initialization_radix = 16;\n");
 	fprintf(out, "memory_initialization_vector =\n");
+	
+	int empty = 1;
 	while((n = fread(mem, 1, 4, in)) != 0) {
-		size_t i;
-		if(n != 4) {
-			for(i = 0; i < n; i++) {
-				fprintf(out, "%02x", mem[i]);
-			}
-			break;
-		}
+		empty = 0;
+		for(size_t i = n; i < 4; i++)
+			mem[i] = 0;
 		fprintf(out, "%02x%02x%02x%02x\n",
 				mem[0], mem[1], mem[2], mem[3]);
 	}
+	if(empty)
+		fprintf(out, "00000000\n");
 	fclose(in);
 	fclose(out);
 
