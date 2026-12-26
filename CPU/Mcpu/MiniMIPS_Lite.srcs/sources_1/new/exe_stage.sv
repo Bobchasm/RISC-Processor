@@ -1,39 +1,41 @@
-`include "defines.v"
+`include "mips_ops.svh"
 
+/** Select ALU operands and compute the architectural successor of the delay slot. */
 module exe_stage (
+    input logic [4:0] op,
+    input logic [31:0] pc, instr, rs_data, rt_data, immediate,
+    output logic [31:0] result, target,
+    output logic control_flow, conditional, taken
+);
+    logic [31:0] a, b, alu_result;
+    logic [3:0] aluop;
+    always_comb begin
+        a = rs_data;
+        b = rt_data;
+        aluop = 4'hb;
+        case (op)
+            `OP_ADDIU, `OP_LW, `OP_LB, `OP_SW, `OP_SB: b = immediate;
+            `OP_ADD: aluop = 4'ha;
+            `OP_AND: aluop = 4'h0;
+            `OP_OR: aluop = 4'h1;
+            `OP_XOR: aluop = 4'h2;
+            `OP_ORI: begin aluop = 4'h1; b = immediate; end
+            `OP_ANDI: begin aluop = 4'h0; b = immediate; end
+            `OP_SLL: begin aluop = 4'h5; a = rt_data; b = {27'b0, instr[10:6]}; end
+            `OP_SRLV: begin aluop = 4'h6; a = rt_data; b = rs_data; end
+            default: begin end
+        endcase
+    end
 
-    // 从译码阶段获得的信息
-    input  wire [`ALUTYPE_BUS	] 	exe_alutype_i,
-    input  wire [`ALUOP_BUS	    ] 	exe_aluop_i,
-    input  wire [`REG_BUS 		] 	exe_src1_i,
-    input  wire [`REG_BUS 		] 	exe_src2_i,
-    input  wire [`REG_ADDR_BUS 	] 	exe_wa_i,
-    input  wire 					exe_wreg_i,
-    input  wire [`INST_ADDR_BUS]    exe_debug_wb_pc,  // 供调试使用的PC值，上板测试时务必删除该信号
-
-    // 送至执行阶段的信息
-    output wire [`ALUOP_BUS	    ] 	exe_aluop_o,
-    output wire [`REG_ADDR_BUS 	] 	exe_wa_o,
-    output wire 					exe_wreg_o,
-    output wire [`REG_BUS 		] 	exe_wd_o,
-    
-    output wire [`INST_ADDR_BUS] 	debug_wb_pc  // 供调试使用的PC值，上板测试时务必删除该信号
+    alu #(.ENABLE_MULTIPLY(0)) datapath_alu (
+        .A(a), .B(b), .aluop(aluop), .alures(alu_result), .ZF(), .OF()
     );
 
-    // 直接传到下一阶段
-    assign exe_aluop_o = exe_aluop_i;
-    
-    wire [`REG_BUS       ]      logicres;       // 保存逻辑运算的结果
-    
-    // 根据内部操作码aluop进行逻辑运算
-    assign logicres = (exe_aluop_i == `MINIMIPS32_AND )  ? (exe_src1_i & exe_src2_i) : `ZERO_WORD;
-
-    assign exe_wa_o   = exe_wa_i;
-    assign exe_wreg_o = exe_wreg_i;
-    
-    // 根据操作类型alutype确定执行阶段最终的运算结果（既可能是待写入目的寄存器的数据，也可能是访问数据存储器的地址）
-    assign exe_wd_o = (exe_alutype_i == `LOGIC    ) ? logicres  : `ZERO_WORD;
-    
-    assign debug_wb_pc = exe_debug_wb_pc;    // 上板测试时务必删除该语句 
-
+    assign conditional = op == `OP_BEQ || op == `OP_BNE;
+    assign taken = op == `OP_BEQ ? rs_data == rt_data : rs_data != rt_data;
+    assign control_flow = conditional || op == `OP_JALR;
+    assign target = op == `OP_JALR ? rs_data :
+                    taken ? pc + 32'd4 + (immediate << 2) : pc + 32'd8;
+    assign result = op == `OP_JALR ? pc + 32'd8 :
+                    op == `OP_LUI ? {instr[15:0], 16'b0} : alu_result;
 endmodule
