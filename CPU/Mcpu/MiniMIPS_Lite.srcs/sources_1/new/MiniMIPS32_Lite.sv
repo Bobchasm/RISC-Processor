@@ -1,152 +1,153 @@
-`include "defines.v"
+`include "mips_ops.svh"
 
-module MiniMIPS32_Lite(
-    input  wire                  cpu_clk_50M,
-    input  wire                  cpu_rst_n,
-    
-    // inst_rom
-    output wire [`INST_ADDR_BUS] iaddr,
-    input  wire [`INST_BUS]      inst,
-    
-    output wire [`INST_ADDR_BUS]  debug_wb_pc,       // 供调试使用的PC值，上板测试时务必删除该信号
-    output wire                   debug_wb_rf_wen,   // 供调试使用的PC值，上板测试时务必删除该信号
-    output wire [`REG_ADDR_BUS  ] debug_wb_rf_wnum,  // 供调试使用的PC值，上板测试时务必删除该信号
-    output wire [`WORD_BUS      ] debug_wb_rf_wdata  // 供调试使用的PC值，上板测试时务必删除该信号
-    );
+/** In-order five-stage core with precise retirement and a single outstanding data access. */
+module MiniMIPS32_Lite #(parameter TEST_MODE = 0, parameter PREDICT = 0) (
+    input logic clk, rst_n,
+    output logic i_req_valid,
+    input logic i_req_ready,
+    output logic [31:0] i_req_addr,
+    input logic i_rsp_valid,
+    output logic i_rsp_ready,
+    input logic [31:0] i_rsp_data,
+    input logic i_rsp_error,
+    output logic d_req_valid,
+    input logic d_req_ready,
+    output logic [31:0] d_req_addr, d_req_data,
+    output logic [3:0] d_req_mask,
+    output logic d_req_write,
+    input logic d_rsp_valid,
+    output logic d_rsp_ready,
+    input logic [31:0] d_rsp_data,
+    input logic d_rsp_error,
+    output logic retire, retire_write,
+    output logic [31:0] retire_pc, retire_instr, retire_data,
+    output logic [4:0] retire_rd,
+    output logic halted, fault
+);
+    import pipeline_types::*;
+    execute_stage_t ex;
+    memory_stage_t mem;
+    writeback_stage_t wb;
 
-    wire [`WORD_BUS      ] pc;
+    logic if_valid, if_pop, if_error;
+    logic [31:0] if_pc, if_instr, raw_instr, if_successor, lookup_pc;
+    logic id_rs_used, id_rt_used, id_write;
+    logic [4:0] id_rs, id_rt, id_rd, id_op;
+    logic [31:0] id_imm, id_a, id_b;
+    logic [31:0] ex_a, ex_b, ex_value, ex_target;
+    logic ex_control, ex_conditional, ex_taken, ex_error, ex_advance, redirect;
+    logic mem_access, mem_store, mem_unaligned, mem_sent, mem_done, mem_error;
+    logic [31:0] load_value, mem_value;
+    logic mem_writes, load_use, stop_fetch;
 
-    // 连接IF/ID模块与译码阶段ID模块的变量 
-    wire [`WORD_BUS      ] id_pc_i;
-    wire [`INST_BUS      ] id_inst_i;
-    
-    // 连接译码阶段ID模块与通用寄存器Regfile模块的变量 
-    wire [`REG_ADDR_BUS  ] ra1;
-    wire [`REG_BUS       ] rd1;
-    wire [`REG_ADDR_BUS  ] ra2;
-    wire [`REG_BUS       ] rd2;
-    
-    wire [`ALUOP_BUS     ] id_aluop_o;
-    wire [`ALUTYPE_BUS   ] id_alutype_o;
-    wire [`REG_BUS 	     ] id_src1_o;
-    wire [`REG_BUS 	     ] id_src2_o;
-    wire 				   id_wreg_o;
-    wire [`REG_ADDR_BUS  ] id_wa_o;
-    wire [`ALUOP_BUS     ] exe_aluop_i;
-    wire [`ALUTYPE_BUS   ] exe_alutype_i;
-    wire [`REG_BUS 	     ] exe_src1_i;
-    wire [`REG_BUS 	     ] exe_src2_i;
-    wire 				   exe_wreg_i;
-    wire [`REG_ADDR_BUS  ] exe_wa_i;
-    
-    wire [`ALUOP_BUS     ] exe_aluop_o;
-    wire 				   exe_wreg_o;
-    wire [`REG_ADDR_BUS  ] exe_wa_o;
-    wire [`REG_BUS 	     ] exe_wd_o;
-    wire [`ALUOP_BUS     ] mem_aluop_i;
-    wire 				   mem_wreg_i;
-    wire [`REG_ADDR_BUS  ] mem_wa_i;
-    wire [`REG_BUS 	     ] mem_wd_i;
+    logic predict_taken;
+    logic [31:0] predict_target;
+    if (PREDICT) begin : branch_prediction
+        mips_predictor predictor (
+            .clk(clk), .rst_n(rst_n), .lookup_pc(lookup_pc),
+            .predict_taken(predict_taken), .predict_target(predict_target),
+            .train(ex_advance && ex_conditional && !ex_error), .train_taken(ex_taken),
+            .train_pc(ex.pc), .train_target(ex.pc + 32'd4 + (ex.immediate << 2))
+        );
+    end else begin : sequential_fetch
+        assign predict_taken = 0;
+        assign predict_target = 0;
+    end
 
-    wire 				   mem_wreg_o;
-    wire [`REG_ADDR_BUS  ] mem_wa_o;
-    wire [`REG_BUS 	     ] mem_dreg_o;
-    wire 				   wb_wreg_i;
-    wire [`REG_ADDR_BUS  ] wb_wa_i;
-    wire [`REG_BUS       ] wb_dreg_i;
-
-    wire 				   wb_wreg_o;
-    wire [`REG_ADDR_BUS  ] wb_wa_o;
-    wire [`REG_BUS       ] wb_wd_o;
-    
-    wire [`INST_ADDR_BUS]  if_debug_wb_pc;       // 上板测试时务必删除该信号
-    wire [`INST_ADDR_BUS]  id_debug_wb_pc_i;       // 上板测试时务必删除该信号
-    wire [`INST_ADDR_BUS]  id_debug_wb_pc_o;       // 上板测试时务必删除该信号
-    wire [`INST_ADDR_BUS]  exe_debug_wb_pc_i;       // 上板测试时务必删除该信号
-    wire [`INST_ADDR_BUS]  exe_debug_wb_pc_o;       // 上板测试时务必删除该信号
-    wire [`INST_ADDR_BUS]  mem_debug_wb_pc_i;       // 上板测试时务必删除该信号
-    wire [`INST_ADDR_BUS]  mem_debug_wb_pc_o;       // 上板测试时务必删除该信号
-    wire [`INST_ADDR_BUS]   wb_debug_wb_pc_i;       // 上板测试时务必删除该信号
-
-    if_stage if_stage0(.cpu_clk_50M(cpu_clk_50M), .cpu_rst_n(cpu_rst_n),
-        .pc(pc), .debug_wb_pc(if_debug_wb_pc)
+    if_stage fetch (
+        .clk(clk), .rst_n(rst_n), .stop(stop_fetch), .redirect(redirect),
+        .redirect_pc(ex_target), .lookup_pc(lookup_pc), .lookup_sequential(),
+        .predict(predict_taken), .predict_pc(predict_target),
+        .req_valid(i_req_valid), .req_ready(i_req_ready), .req_addr(i_req_addr),
+        .rsp_valid(i_rsp_valid), .rsp_ready(i_rsp_ready), .rsp_data(i_rsp_data), .rsp_error(i_rsp_error),
+        .valid(if_valid), .consume(if_pop), .pc(if_pc), .instr(raw_instr),
+        .successor(if_successor), .error(if_error)
     );
-    assign iaddr = pc;
-    
-    ifid_reg ifid_reg0(.cpu_clk_50M(cpu_clk_50M), .cpu_rst_n(cpu_rst_n),
-        .inst(inst), .if_pc(pc), .if_debug_wb_pc(if_debug_wb_pc),
-        .id_inst(id_inst_i), .id_pc(id_pc_i), .id_debug_wb_pc(id_debug_wb_pc_i)
+    id_stage #(.TEST_MODE(TEST_MODE)) decode (
+        .id_inst_i(raw_instr), .instr(if_instr), .rs(id_rs), .rt(id_rt), .rd(id_rd), .uses_rs(id_rs_used),
+        .uses_rt(id_rt_used), .write_reg(id_write), .op(id_op), .immediate(id_imm)
     );
-
-    id_stage id_stage0(.id_pc_i(id_pc_i), 
-        .id_inst_i(id_inst_i),
-        .id_debug_wb_pc(id_debug_wb_pc_i),
-        .rd1(rd1), .rd2(rd2),	  
-        .ra1(ra1), .ra2(ra2), 
-        .id_aluop_o(id_aluop_o), .id_alutype_o(id_alutype_o),
-        .id_src1_o(id_src1_o), .id_src2_o(id_src2_o),
-        .id_wa_o(id_wa_o), .id_wreg_o(id_wreg_o),
-        .debug_wb_pc(id_debug_wb_pc_o)
+    regfile registers (
+        .clk(clk), .rst_n(rst_n), .write_en(retire_write), .rd(wb.rd), .write_data(wb.data),
+        .rs(id_rs), .rt(id_rt), .rs_data(id_a), .rt_data(id_b)
     );
-    
-    regfile regfile0(.cpu_clk_50M(cpu_clk_50M), .cpu_rst_n(cpu_rst_n),
-        .we(wb_wreg_o), .wa(wb_wa_o), .wd(wb_wd_o),
-        .ra1(ra1), .rd1(rd1),
-        .ra2(ra2), .rd2(rd2)
+    exe_stage execute (
+        .op(ex.op), .pc(ex.pc), .instr(ex.instr), .rs_data(ex_a), .rt_data(ex_b),
+        .immediate(ex.immediate), .result(ex_value), .target(ex_target),
+        .control_flow(ex_control), .conditional(ex_conditional), .taken(ex_taken)
     );
-    
-    idexe_reg idexe_reg0(.cpu_clk_50M(cpu_clk_50M), .cpu_rst_n(cpu_rst_n), 
-        .id_alutype(id_alutype_o), .id_aluop(id_aluop_o),
-        .id_src1(id_src1_o), .id_src2(id_src2_o),
-        .id_wa(id_wa_o), .id_wreg(id_wreg_o),
-        .id_debug_wb_pc(id_debug_wb_pc_o),
-        .exe_alutype(exe_alutype_i), .exe_aluop(exe_aluop_i),
-        .exe_src1(exe_src1_i), .exe_src2(exe_src2_i), 
-        .exe_wa(exe_wa_i), .exe_wreg(exe_wreg_i),
-        .exe_debug_wb_pc(exe_debug_wb_pc_i)
-    );
-    
-    exe_stage exe_stage0(
-        .exe_alutype_i(exe_alutype_i), .exe_aluop_i(exe_aluop_i),
-        .exe_src1_i(exe_src1_i), .exe_src2_i(exe_src2_i),
-        .exe_wa_i(exe_wa_i), .exe_wreg_i(exe_wreg_i),
-        .exe_debug_wb_pc(exe_debug_wb_pc_i),
-        .exe_aluop_o(exe_aluop_o),
-        .exe_wa_o(exe_wa_o), .exe_wreg_o(exe_wreg_o), .exe_wd_o(exe_wd_o),
-        .debug_wb_pc(exe_debug_wb_pc_o)
-    );
-        
-    exemem_reg exemem_reg0(.cpu_clk_50M(cpu_clk_50M), .cpu_rst_n(cpu_rst_n),
-        .exe_aluop(exe_aluop_o),
-        .exe_wa(exe_wa_o), .exe_wreg(exe_wreg_o), .exe_wd(exe_wd_o),
-        .exe_debug_wb_pc(exe_debug_wb_pc_o),
-        .mem_aluop(mem_aluop_i),
-        .mem_wa(mem_wa_i), .mem_wreg(mem_wreg_i), .mem_wd(mem_wd_i),
-        .mem_debug_wb_pc(mem_debug_wb_pc_i)
+    mem_stage lanes (
+        .op(mem.op), .address(mem.result), .store_data(mem.store_data), .read_word(d_rsp_data),
+        .access(mem_access), .store(mem_store), .unaligned(mem_unaligned),
+        .write_word(d_req_data), .load_value(load_value), .write_mask(d_req_mask)
     );
 
-    mem_stage mem_stage0(.mem_aluop_i(mem_aluop_i),
-        .mem_wa_i(mem_wa_i), .mem_wreg_i(mem_wreg_i), .mem_wd_i(mem_wd_i),
-        .mem_debug_wb_pc(mem_debug_wb_pc_i),
-        .mem_wa_o(mem_wa_o), .mem_wreg_o(mem_wreg_o), .mem_dreg_o(mem_dreg_o),
-        .debug_wb_pc(mem_debug_wb_pc_o)
+    wb_stage writeback (.wb(wb), .*);
+
+    assign d_req_valid = mem.valid && mem_access && !mem_sent && !mem.error && !mem_unaligned;
+    assign d_req_addr = mem.result;
+    assign d_req_write = mem_store;
+    assign d_rsp_ready = mem.valid && mem_sent;
+    assign mem_done = mem.valid && (!mem_access || mem.error || mem_unaligned ||
+                                    (d_rsp_ready && d_rsp_valid));
+    assign mem_error = mem_done && (mem.error || mem_unaligned ||
+                                   (d_rsp_ready && d_rsp_valid && d_rsp_error));
+    assign mem_value = mem_access ? load_value : mem.result;
+    assign mem_writes = mem_done && !mem_access && !mem_error && mem.write_reg && mem.rd != 0;
+    // Register a load in WB before forwarding it to EX to split the BRAM-to-ALU path.
+    assign load_use = mem.valid && mem_access && !mem_store && mem.rd != 0 &&
+                      (mem.rd == ex.rs || mem.rd == ex.rt);
+
+    /** Select the newest available producer, with the held EX operand as fallback. */
+    function automatic logic [31:0] forwarded(input logic [31:0] operand,
+                                              input logic mem_match, wb_match,
+                                              input logic [31:0] newest, older);
+        if (mem_match) return newest;
+        if (wb_match) return older;
+        return operand;
+    endfunction
+
+    assign ex_a = forwarded(ex.a, mem_writes && mem.rd == ex.rs, retire_write && wb.rd == ex.rs,
+                            mem.result, wb.data);
+    assign ex_b = forwarded(ex.b, mem_writes && mem.rd == ex.rt, retire_write && wb.rd == ex.rt,
+                            mem.result, wb.data);
+    assign ex_error = ex.error || ex.op == `OP_BAD || (ex.op == `OP_JALR && ex_target[1:0] != 0);
+    assign ex_advance = ex.valid && (!mem.valid || mem_done) && !mem_error && !load_use &&
+                        (!ex_control || ex_error || if_valid);
+    assign if_pop = if_valid && !halted && !stop_fetch && (!ex.valid || ex_advance) && !mem_error;
+    assign redirect = ex_advance && ex_control && !ex_error && if_successor != ex_target;
+    assign stop_fetch = halted || mem_error ||
+                        (ex_advance && (ex_error || ex.op == `OP_STOP)) ||
+                        (mem.valid && (mem.error || mem.op == `OP_STOP));
+
+    // A held instruction must capture WB data before the producer retires.
+    execute_stage_t decoded;
+    memory_stage_t executed;
+    writeback_stage_t completed;
+    assign decoded = {1'b1, if_error, id_write, id_op, id_rs_used ? id_rs : 5'b0,
+                      id_rt_used ? id_rt : 5'b0, id_rd, if_pc, if_instr, id_imm, id_a, id_b};
+    assign executed = {1'b1, ex_error, ex.write_reg, ex.op, ex.rd, ex.pc, ex.instr, ex_value, ex_b};
+    assign completed = {1'b1, mem.write_reg, mem.rd, mem.pc, mem.instr, mem_value};
+
+    idexe_reg decode_pipe (
+        .clk(clk), .rst_n(rst_n), .flush(mem_error), .push(if_pop), .pop(ex_advance),
+        .bypass(retire_write), .rd(wb.rd), .data(wb.data), .d(decoded), .q(ex)
     );
-    	
-    memwb_reg memwb_reg0(.cpu_clk_50M(cpu_clk_50M), .cpu_rst_n(cpu_rst_n),
-        .mem_wa(mem_wa_o), .mem_wreg(mem_wreg_o), .mem_dreg(mem_dreg_o),
-        .mem_debug_wb_pc(mem_debug_wb_pc_o),
-        .wb_wa(wb_wa_i), .wb_wreg(wb_wreg_i), .wb_dreg(wb_dreg_i),
-        .wb_debug_wb_pc(wb_debug_wb_pc_i)
+    exemem_reg execute_pipe (
+        .clk(clk), .rst_n(rst_n), .push(ex_advance), .pop(mem_done),
+        .accepted(d_req_valid && d_req_ready), .sent(mem_sent), .d(executed), .q(mem)
+    );
+    memwb_reg memory_pipe (
+        .clk(clk), .rst_n(rst_n), .push(mem_done && !mem_error), .d(completed), .q(wb)
     );
 
-    wb_stage wb_stage0(
-        .wb_wa_i(wb_wa_i), .wb_wreg_i(wb_wreg_i), .wb_dreg_i(wb_dreg_i), 
-        .wb_debug_wb_pc(wb_debug_wb_pc_i),
-        .wb_wa_o(wb_wa_o), .wb_wreg_o(wb_wreg_o), .wb_wd_o(wb_wd_o),
-        .debug_wb_pc(debug_wb_pc),       
-        .debug_wb_rf_wen(debug_wb_rf_wen),   
-        .debug_wb_rf_wnum(debug_wb_rf_wnum),  
-        .debug_wb_rf_wdata(debug_wb_rf_wdata)  
-    );
-
+    always_ff @(posedge clk) begin
+        if (!rst_n) begin
+            halted <= 0;
+            fault <= 0;
+        end else if (mem_done && (mem_error || mem.op == `OP_STOP)) begin
+            halted <= 1;
+            fault <= mem_error;
+        end
+    end
 endmodule
