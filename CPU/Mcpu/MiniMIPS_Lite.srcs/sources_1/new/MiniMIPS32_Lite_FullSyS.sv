@@ -1,60 +1,33 @@
-module MiniMIPS32_Lite_FullSyS(
-    input sys_clk,
-    input sys_rst_n
-    );
-    
-    logic cpu_clk;
-    logic cpu_rst_n;
-    logic locked;
-    
-    // 时钟分频
+`timescale 1ns/1ps
+// Clock and debug boundary shared by top.v and the XSim testbench.
+module MiniMIPS32_Lite_FullSyS #(parameter TEST_MODE = 0, PREDICT = 1) (
+    input logic clk, locked, rxd,
+    output logic txd
+);
+    logic cpu_clk, cpu_rst_n, clock_locked;
+    (* ASYNC_REG = "TRUE" *) logic [1:0] reset_sync = 0;
     clkdiv clocking0 (
-    // Clock out ports
-    .clk_out(cpu_clk),     // output clk_out
-    // Status and control signals
-    .resetn(sys_rst_n), // input resetn
-    .locked(locked),       // output locked
-   // Clock in ports
-    .clk_in(sys_clk ));      // input clk_in
-    
-    // 将locked信号转为后级电路的复位信号rst_n
-    always_ff @(posedge cpu_clk or negedge locked) begin
-        if(~locked) cpu_rst_n = 1'b0; 
-        else        cpu_rst_n = 1'b1;
+        .clk_out(cpu_clk), .resetn(locked), .locked(clock_locked), .clk_in(clk)
+    );
+    always_ff @(posedge cpu_clk or negedge clock_locked) begin
+        if (!clock_locked) reset_sync <= 0;
+        else reset_sync <= {reset_sync[0], 1'b1};
     end
-    
-    wire [31:0] debug_wb_pc;       // 供调试使用的PC值，上板测试时务必删除该信号 
-    wire        debug_wb_rf_wen;   // 供调试使用的PC值，上板测试时务必删除该信号 
-    wire [ 4:0] debug_wb_rf_wnum;  // 供调试使用的PC值，上板测试时务必删除该信号 
-    wire [31:0] debug_wb_rf_wdata;  // 供调试使用的PC值，上板测试时务必删除该信号 
+    assign cpu_rst_n = reset_sync[1];
+    assign txd = 1'b1;
 
-     /* ---------TODO---------
-     * 添加 data_ram 相关信号
-     * 实例化 MiniMIPS32_Lite 中连接 data_ram 相关信号
-     * ---------------------- */
-    
-    logic [31:0] iaddr;
-    logic [31:0] inst;
-    
-    MiniMIPS32_Lite MiniMIPS32_Lite0(
-        .cpu_clk_50M(cpu_clk),
-        .cpu_rst_n(cpu_rst_n),
-        
-        .iaddr(iaddr),
-        .inst(inst),
-        
-        .debug_wb_pc(debug_wb_pc),
-        .debug_wb_rf_wen(debug_wb_rf_wen),
-        .debug_wb_rf_wnum(debug_wb_rf_wnum),
-        .debug_wb_rf_wdata(debug_wb_rf_wdata)
+    logic i_req_valid, i_req_ready, i_rsp_valid, i_rsp_ready, i_rsp_error;
+    logic d_req_valid, d_req_ready, d_req_write, d_rsp_valid, d_rsp_ready, d_rsp_error;
+    logic [31:0] i_req_addr, i_rsp_data, d_req_addr, d_req_data, d_rsp_data;
+    logic [3:0] d_req_mask;
+    logic retire, debug_wb_rf_wen, halted, fault;
+    logic [31:0] debug_wb_pc, retire_instr, debug_wb_rf_wdata;
+    logic [4:0] debug_wb_rf_wnum;
+
+    MiniMIPS32_Lite #(.TEST_MODE(TEST_MODE), .PREDICT(PREDICT)) MiniMIPS32_Lite0 (
+        .clk(cpu_clk), .rst_n(cpu_rst_n),
+        .retire_pc(debug_wb_pc), .retire_write(debug_wb_rf_wen),
+        .retire_rd(debug_wb_rf_wnum), .retire_data(debug_wb_rf_wdata), .*
     );
-    
-    inst_rom inst_rom0 (
-      .a(iaddr[15:2]),      // input wire [13 : 0] a
-      .spo(inst)  // output wire [31 : 0] spo
-    );
-    
-    /* ---------TODO---------
-     * 实例化 data_ram
-     * ---------------------- */
+    mips_memory memory (.clk(cpu_clk), .rst_n(cpu_rst_n), .*);
 endmodule

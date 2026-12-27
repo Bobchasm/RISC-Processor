@@ -1,3 +1,4 @@
+`timescale 1ns/1ps
 /** Two asynchronous reads with write-through for a same-cycle WB/ID dependency. */
 module regfile (
     input logic clk, rst_n, write_en,

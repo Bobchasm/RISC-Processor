@@ -1,3 +1,4 @@
+`timescale 1ns/1ps
 `include "mips_ops.svh"
 
 /** Select ALU operands and compute the architectural successor of the delay slot. */

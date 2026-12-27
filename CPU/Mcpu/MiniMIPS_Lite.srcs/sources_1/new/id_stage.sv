@@ -1,3 +1,4 @@
+`timescale 1ns/1ps
 `include "mips_ops.svh"
 
 /** Decode instruction fields and identify the register operands consumed in EX. */

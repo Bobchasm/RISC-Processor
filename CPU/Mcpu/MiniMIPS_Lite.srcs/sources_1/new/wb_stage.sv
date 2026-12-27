@@ -1,3 +1,4 @@
+`timescale 1ns/1ps
 module wb_stage (
     input pipeline_types::writeback_stage_t wb,
     output logic retire, retire_write,

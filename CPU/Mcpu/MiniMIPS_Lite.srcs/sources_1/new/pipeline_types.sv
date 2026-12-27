@@ -1,3 +1,4 @@
+`timescale 1ns/1ps
 package pipeline_types;
     typedef struct packed {
         logic valid, error, write_reg;

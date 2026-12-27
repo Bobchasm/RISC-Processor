@@ -1,7 +1,8 @@
+`timescale 1ns/1ps
 module memwb_reg
     import pipeline_types::*;
     (input logic clk, rst_n, push,
-    
+
     input writeback_stage_t d,
     output writeback_stage_t q);
     writeback_stage_t stage;

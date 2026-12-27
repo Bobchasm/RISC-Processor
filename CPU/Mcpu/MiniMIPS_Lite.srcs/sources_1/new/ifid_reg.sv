@@ -1,3 +1,4 @@
+`timescale 1ns/1ps
 // Keep the successor with its delay slot across a stalled decode stage.
 module ifid_reg (
     input logic clk, rst_n, consume, discard, rsp_fire, pending_stale, rsp_error,

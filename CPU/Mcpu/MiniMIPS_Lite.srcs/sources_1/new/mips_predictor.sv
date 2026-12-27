@@ -1,3 +1,4 @@
+`timescale 1ns/1ps
 /** Direct-mapped branch target table with two-bit saturating direction counters. */
 module mips_predictor (
     input logic clk, rst_n,

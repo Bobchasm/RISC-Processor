@@ -1,7 +1,8 @@
+`timescale 1ns/1ps
 `include "mips_ops.svh"
 
 /** In-order five-stage core with precise retirement and a single outstanding data access. */
-module MiniMIPS32_Lite #(parameter TEST_MODE = 0, parameter PREDICT = 0) (
+module MiniMIPS32_Lite #(parameter TEST_MODE = 0, parameter BIG_ENDIAN = 0, parameter PREDICT = 0) (
     input logic clk, rst_n,
     output logic i_req_valid,
     input logic i_req_ready,
@@ -76,7 +77,7 @@ module MiniMIPS32_Lite #(parameter TEST_MODE = 0, parameter PREDICT = 0) (
         .immediate(ex.immediate), .result(ex_value), .target(ex_target),
         .control_flow(ex_control), .conditional(ex_conditional), .taken(ex_taken)
     );
-    mem_stage lanes (
+    mem_stage #(.BIG_ENDIAN(BIG_ENDIAN)) lanes (
         .op(mem.op), .address(mem.result), .store_data(mem.store_data), .read_word(d_rsp_data),
         .access(mem_access), .store(mem_store), .unaligned(mem_unaligned),
         .write_word(d_req_data), .load_value(load_value), .write_mask(d_req_mask)

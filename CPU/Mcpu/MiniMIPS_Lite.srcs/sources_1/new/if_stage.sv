@@ -1,3 +1,4 @@
+`timescale 1ns/1ps
 /** Buffer one decoded fetch, with independent request and response flow control. */
 module if_stage (
     input logic clk, rst_n, stop, redirect,

@@ -1,3 +1,4 @@
+`timescale 1ns/1ps
 module exemem_reg
     import pipeline_types::*;
     (input logic clk, rst_n, push,
