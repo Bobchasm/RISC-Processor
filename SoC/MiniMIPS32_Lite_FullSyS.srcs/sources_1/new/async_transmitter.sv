@@ -12,6 +12,7 @@
 
 module async_transmitter(
 	input              clk,
+	input              rst_n,
 	input              TxD_start,
 	input        [7:0] TxD_data,
 	output logic       TxD,
@@ -44,13 +45,15 @@ assign TxD_busy = ~TxD_ready;
 logic [7:0] TxD_shift = 0;
 always @(posedge clk)
 begin
-	if(TxD_ready & TxD_start)
+	if (!rst_n) TxD_shift <= 0;
+	else if(TxD_ready & TxD_start)
 		TxD_shift <= TxD_data;
 	else
 	if(TxD_state[3] & BitTick)
 		TxD_shift <= (TxD_shift >> 1);
 
-	case(TxD_state)
+    if (!rst_n) TxD_state <= 0;
+	else case(TxD_state)
 		4'b0000: if(TxD_start) TxD_state <= 4'b0100;
 		4'b0100: if(BitTick) TxD_state <= 4'b1000;  // start bit
 		4'b1000: if(BitTick) TxD_state <= 4'b1001;  // bit 0

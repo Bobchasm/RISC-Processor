@@ -11,6 +11,7 @@
 ////////////////////////////////////////////////////////
 module async_receiver(
 	input              clk,
+	input              rst_n,
 	input              RxD,
 	output logic       RxD_data_ready,
 	input              RxD_clear,
@@ -37,14 +38,18 @@ BaudTickGen #(ClkFrequency, Baud, Oversampling) tickgen(.clk(clk), .enable(1'b1)
 
 // synchronize RxD to our clk domain
 logic [1:0] RxD_sync = 2'b11;
-always_ff @(posedge clk) if(OversamplingTick) RxD_sync <= {RxD_sync[0], RxD};
+always_ff @(posedge clk) if (!rst_n) RxD_sync <= 2'b11;
+else if(OversamplingTick) RxD_sync <= {RxD_sync[0], RxD};
 
 // and filter it
 logic [1:0] Filter_cnt = 2'b11;
 logic RxD_bit = 1'b1;
 
 always_ff @(posedge clk)
-if(OversamplingTick)
+if (!rst_n) begin
+    Filter_cnt <= 2'b11;
+    RxD_bit <= 1'b1;
+end else if(OversamplingTick)
 begin
 	if(RxD_sync[1]==1'b1 && Filter_cnt!=2'b11) Filter_cnt <= Filter_cnt + 1'd1;
 	else 
@@ -59,15 +64,17 @@ end
 function integer log2(input integer v); begin log2=0; while(v>>log2) log2=log2+1; end endfunction
 localparam l2o = log2(Oversampling);
 logic [l2o-2:0] OversamplingCnt = 0;
-always_ff @(posedge clk) if(OversamplingTick) OversamplingCnt <= (RxD_state==0) ? 1'd0 : OversamplingCnt + 1'd1;
+always_ff @(posedge clk) if (!rst_n) OversamplingCnt <= 0;
+else if(OversamplingTick) OversamplingCnt <= (RxD_state==0) ? 1'd0 : OversamplingCnt + 1'd1;
 logic sampleNow;assign sampleNow = OversamplingTick && (OversamplingCnt==Oversampling/2-1);
 `endif
 
 // now we can accumulate the RxD bits in a shift-register
 always_ff @(posedge clk)
-case(RxD_state)
+if (!rst_n) RxD_state <= 0;
+else case(RxD_state)
 	4'b0000: if(~RxD_bit) RxD_state <= `ifdef SIMULATION 4'b1000 `else 4'b0001 `endif;  // start bit found?
-	4'b0001: if(sampleNow) RxD_state <= 4'b1000;  // sync start bit to sampleNow
+    4'b0001: if(sampleNow) RxD_state <= RxD_bit ? 4'b0000 : 4'b1000;
 	4'b1000: if(sampleNow) RxD_state <= 4'b1001;  // bit 0
 	4'b1001: if(sampleNow) RxD_state <= 4'b1010;  // bit 1
 	4'b1010: if(sampleNow) RxD_state <= 4'b1011;  // bit 2
@@ -81,11 +88,12 @@ case(RxD_state)
 endcase
 
 always_ff @(posedge clk)
-if(sampleNow && RxD_state[3]) RxD_data <= {RxD_bit, RxD_data[7:1]};
+if (!rst_n) RxD_data <= 0;
+else if(sampleNow && RxD_state[3]) RxD_data <= {RxD_bit, RxD_data[7:1]};
 
 always_ff @(posedge clk)
 begin
-	if(RxD_clear)
+	if(!rst_n || RxD_clear)
 		RxD_data_ready <= 0;
 	else
 		RxD_data_ready <= RxD_data_ready | (sampleNow && RxD_state==4'b0010 && RxD_bit);  // make sure a stop bit is received
