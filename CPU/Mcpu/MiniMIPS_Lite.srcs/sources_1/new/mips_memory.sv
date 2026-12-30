@@ -47,8 +47,32 @@ module mips_memory #(
         return {word[7:0], word[15:8], word[23:16], word[31:24]};
     endfunction
 
-    logic [31:0] rom_data, ram_data, merged, i_rom_q, d_rom_q;
+    logic [31:0] i_rom_q, d_rom_q;
     wire ram_we = rst_n && d_fire && d_ram && d_req_write;
+    `ifdef BLOCK_STORAGE
+    // The IP-generated MIF has identical byte order in both implementations.
+    // Separate read enables retain a stalled fetch across a data-port read.
+    (* rom_style = "block" *) logic [31:0] rom [0:WORDS-1];
+    (* ram_style = "block" *) logic [31:0] ram [0:WORDS-1];
+    initial begin
+        $readmemb("rom_init.mem", rom);
+        $readmemb("ram_init.mem", ram);
+    end
+    logic [31:0] stored_word;
+    wire [31:0] write_word = swap_bytes(d_req_data);
+    always_ff @(posedge clk) begin
+        if (i_fire && i_rom) i_rom_q <= rom[rom_index];
+        if (d_reads_rom) d_rom_q <= swap_bytes(rom[rom_index]);
+        if (d_fire && d_ram) begin
+            if (!d_req_write) stored_word <= ram[ram_index];
+            for (int lane = 0; lane < 4; lane++)
+                if (ram_we && d_req_mask[3-lane])
+                    ram[ram_index][8*lane +: 8] <= write_word[8*lane +: 8];
+        end
+    end
+    assign ram_q = swap_bytes(stored_word);
+`else
+    logic [31:0] rom_data, ram_data, merged;
     wire [31:0] old_word = swap_bytes(ram_data);
     for (genvar lane = 0; lane < 4; lane++) begin : merge_bytes
         assign merged[8*lane +: 8] = d_req_mask[lane] ?
@@ -66,6 +90,7 @@ module mips_memory #(
         if (d_reads_rom) d_rom_q <= swap_bytes(rom_data);
         if (d_fire && d_ram && !d_req_write) ram_q <= old_word;
     end
+`endif
     assign i_rsp_data = i_rom_q;
     assign d_rsp_data = d_from_rom ? d_rom_q : ram_q;
 

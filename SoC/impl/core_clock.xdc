@@ -1,0 +1,1 @@
+create_clock -name cpu_clock -period 20.000 [get_ports clk]
