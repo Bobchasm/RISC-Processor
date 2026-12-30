@@ -1,19 +1,25 @@
+`ifndef IMAGE_BIG_ENDIAN
+`define IMAGE_BIG_ENDIAN 1
+`endif
+`ifndef ENABLE_PREDICTION
+`define ENABLE_PREDICTION 1
+`endif
 module top(
-    input clk,  // 50Mhz
+    input clk,  
     input locked,
     
-    input                   rxd,                // 串口接收端
-    output                  txd,                // 串口发送端
-    
-    input [31:0]            sw_1,           // 第一组拨码开关
-    input [31:0]            sw_2,           // 第二组拨码开关
-    output [31:0]            led,            // led灯
-    output [3:0]             seg_cs,        // 7段数码管选择信号
-    output [7:0]             seg_data,      // 7段数码管数据
-    input [7:0]             btn            // 按钮
+    input                   rxd,
+    output                  txd,
+
+    input [31:0]            sw_1,
+    input [31:0]            sw_2,
+    output [31:0]            led,
+    output [3:0]             seg_cs,
+    output [7:0]             seg_data,
+    input [7:0]             btn
 );
 
-MiniMIPS32_Lite_FullSyS MiniMIPS32_Lite_FullSyS0(
+MiniMIPS32_Lite_FullSyS #(.BIG_ENDIAN(`IMAGE_BIG_ENDIAN), .PREDICT(`ENABLE_PREDICTION)) MiniMIPS32_Lite_FullSyS0(
     .clk(clk),
     .locked(locked),
     .rxd(rxd),
