@@ -13,10 +13,14 @@ module MiniMIPS32_Lite_FullSyS #(parameter BIG_ENDIAN = 1, PREDICT = 1) (
         if (!locked) reset_sync <= 0;
         else reset_sync <= {reset_sync[0], 1'b1};
     end
-     mips_soc #(
+
+      // A synchronous final stage prevents asynchronous changes on RAM enables.
+    logic system_ready = 0;
+    always_ff @(posedge clk) system_ready <= reset_sync[1];
+    mips_soc #(
         .CLK_HZ(50000000), .BIG_ENDIAN(BIG_ENDIAN), .PREDICT(PREDICT)
     ) system (
-        .clk(clk), .rst_n(reset_sync[1]), .rxd(rxd), .txd(txd),
+        .clk(clk), .rst_n(system_ready), .rxd(rxd), .txd(txd),
         .switches(sw_1), .led(led), .halted(), .fault()
     );
 
